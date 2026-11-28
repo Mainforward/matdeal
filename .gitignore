@@ -216,3 +216,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Drawio
+*.DS_Store
+*.drawio.bkp
+
+# Receipt uploads
+*/app/uploads/receipts/*
