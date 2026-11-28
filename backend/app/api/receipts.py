@@ -2,7 +2,7 @@
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
@@ -90,3 +90,27 @@ async def upload_receipt(
         status=receipt.status,
         created_at=receipt.created_at,
     )
+
+@router.get( "", response_model=list[ReceiptResponse])
+def get_receipts(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    receipts = (
+        db.query(Receipt)
+        .order_by(Receipt.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [
+        ReceiptResponse(
+            id=receipt.id,
+            store_id=receipt.store_id,
+            original_filename=receipt.original_filename,
+            status=receipt.status,
+            created_at=receipt.created_at,
+        )
+        for receipt in receipts
+    ]
