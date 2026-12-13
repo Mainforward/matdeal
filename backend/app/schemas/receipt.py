@@ -10,3 +10,5 @@ class ReceiptResponse(BaseModel):
     original_filename: str
     status: str
     created_at: datetime
+    ocr_text: str | None = None
+    processed_at: datetime | None = None

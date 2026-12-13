@@ -9,6 +9,11 @@ from app.db.dependencies import get_db
 from app.models import Receipt
 from app.schemas.receipt import ReceiptResponse
 
+from datetime import datetime, timezone
+
+from app.services.receipt_ocr import extract_text
+from uuid import UUID
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -114,3 +119,60 @@ def get_receipts(
         )
         for receipt in receipts
     ]
+
+@router.post("/{receipt_id}/process", response_model=ReceiptResponse)
+def process_receipt(
+    receipt_id: UUID,
+    db: Session = Depends(get_db),
+):
+    receipt = db.query(Receipt).filter(
+        Receipt.id == receipt_id
+    ).first()
+
+    if not receipt:
+        raise HTTPException(
+            status_code=404,
+            detail="Receipt not found",
+        )
+
+    file_path = Path(receipt.file_path)
+
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Receipt file not found",
+        )
+    
+
+
+    try:
+        text = extract_text(file_path)
+
+        if not text:
+            raise HTTPException(
+                status_code=402,
+                detail="Failed to extract text from receipt",
+            )
+
+
+        receipt.ocr_text = text
+        receipt.processed_at = datetime.now(timezone.utc)
+        receipt.status = "processed"
+
+        db.commit()
+        db.refresh(receipt)
+
+    except Exception:
+        db.rollback()
+        logger.exception("Receipt processing failed")
+        raise HTTPException(status_code=500, detail="Failed to process receipt")
+
+    return ReceiptResponse(
+        id=receipt.id,
+        store_id=receipt.store_id,
+        original_filename=receipt.original_filename,
+        status=receipt.status,
+        created_at=receipt.created_at,
+        ocr_text=receipt.ocr_text,
+        processed_at=receipt.processed_at,
+    )
